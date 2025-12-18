@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>67: Batalha Final (IT)</title>
+    <style>
+        /* --- ESTILOS BÁSICOS --- */
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Courier New', Courier, monospace;
+            touch-action: none;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+
+        /* --- UI OVERLAYS (Telas de Menu/Resultado) --- */
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* TELA DE INÍCIO (Start Screen) */
+        #start-screen {
+            background-color: #111;
+            background-image: radial-gradient(circle at 50% 100%, #330000 0%, #111111 70%);
+            border: 5px solid #FFD700;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.4);
+            animation: pulse 2s infinite alternate;
+        }
+
+        /* TELA DE DERROTA (Game Over) */
+        #gameover-screen {
+            background-color: rgba(34, 0, 0, 0.9);
+            background-image: linear-gradient(180deg, #660000 0%, #111111 80%);
+            border: 5px solid #FF0000;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.8);
+            display: none;
+        }
+        
+        /* TELA DE VITÓRIA (Victory Screen) */
+        #victory-screen {
+            background-color: rgba(0, 34, 0, 0.9);
+            background-image: linear-gradient(180deg, #008800 0%, #002200 80%);
+            border: 5px solid #00FF00;
+            box-shadow: 0 0 50px rgba(0, 255, 0, 0.6);
+            display: none;
+        }
+
+        /* TÍTULOS GRANDES */
+        .overlay h1 {
+            font-size: 3.5em;
+            margin-bottom: 20px;
+            text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
+            letter-spacing: 5px;
+        }
+
+        #start-screen h1 { color: #FFD700; }
+        #gameover-screen h1 { color: #FF4444; }
+        #victory-screen h1 { color: #44FF44; }
+
+        /* PARÁGRAFOS */
+        .overlay p {
+            font-size: 1.5em;
+            margin-bottom: 40px;
+            color: #ccc;
+        }
+        
+        /* BOTÕES GERAIS */
+        button {
+            padding: 15px 35px;
+            font-size: 22px;
+            background: #FFD700;
+            color: #1a1a1a;
+            border: 3px solid #1a1a1a;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 15px;
+            font-weight: bold;
+            box-shadow: 0 6px 0 #947f00;
+            transition: all 0.1s;
+            text-transform: uppercase;
+        }
+
+        button:active {
+            box-shadow: 0 2px 0 #947f00;
+            transform: translateY(4px);
+        }
+
+        /* EFEITO DE ANIMAÇÃO (PULSE NO START) */
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 40px rgba(255, 215, 0, 0.4); }
+            100% { transform: scale(1.02); box-shadow: 0 0 60px rgba(255, 215, 0, 0.8); }
+        }
+
+        /* --- WARNING (Mantido) --- */
+        #orientation-warning {
+            background: #222;
+            display: none;
+            z-index: 30;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        /* --- BARRAS DE VIDA (Mantido) --- */
+        #player-life-text {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #FFD700;
+            font-size: 22px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 10;
+        }
+        #boss-hp-bar {
+            position: absolute;
+            top: 10px;
+            right: 10px; 
+            width: 250px;
+            height: 25px;
+            border: 3px solid #FFD700;
+            background: #111;
+            z-index: 10;
+        }
+        #boss-hp-fill {
+            height: 100%;
+            width: 100%;
+            background: #ff3333;
+            transition: width 0.3s;
+        }
+        #boss-name {
+            position: absolute;
+            top: 35px;
+            right: 10px; 
+            color: #ff3333;
+            font-size: 18px;
+            font-weight: bold;
+            text-align: right; 
+            width: 250px;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 10;
+        }
+
+        /* --- CONTROLES D-PAD (Mantido) --- */
+        #controls-layer {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 15;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+        }
+        .control-group { display: flex; }
+        .control-button {
+            width: 80px; 
+            height: 80px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid #FFD700;
+            border-radius: 10px;
+            color: white;
+            font-size: 30px; 
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 5px;
+            cursor: pointer;
+            pointer-events: all;
+            user-select: none;
+            box-shadow: 0 4px 0 rgba(255, 215, 0, 0.5);
+        }
+        #btn-jump, #btn-attack {
+            width: 70px; 
+            height: 70px;
+            font-size: 24px;
+        }
+
+        /* --- AVISO DE COMANDOS PC --- */
+        #pc-commands {
+            position: absolute;
+            bottom: 10px;
+            left: 10px; 
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #ccc;
+            border: 1px solid #FFD700;
+            border-radius: 5px;
+            font-size: 14px;
+            text-align: left;
+            z-index: 16;
+            line-height: 1.5;
+            display: none; 
+        }
+        .key-bind {
+            color: #FFD700;
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="orientation-warning" class="overlay">
+        <h2>⚠️ Vire seu Dispositivo ⚠️</h2>
+        <p>Este jogo requer a orientação **Horizontal (Paisagem)** para funcionar.</p>
+    </div>
+
+    <div id="player-life-text">Vida: 4</div>
+
+    <div id="boss-hp-bar"><div id="boss-hp-fill"></div></div>
+    <div id="boss-name">PENNYWISE (400 HITS)</div>
+
+    <div id="pc-commands">
+        **COMANDOS PC:**<br>
+        Mover: <span class="key-bind">A</span> e <span class="key-bind">D</span> ou <span class="key-bind">←</span> e <span class="key-bind">→</span><br>
+        Pular: <span class="key-bind">W</span> ou <span class="key-bind">↑</span><br>
+        Atacar: <span class="key-bind">Espaço</span>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <h1>67 VS PENNYWISE</h1>
+        <p>Acerte o Pennywise com seus balões para zerar a vida dele!</p>
+        <button onclick="requestFullScreenAndStart()">INICIAR COMBATE</button>
+    </div>
+
+    <div id="gameover-screen" class="overlay">
+        <h1>VOCÊ FLUTUOU.</h1>
+        <p>Pennywise te espera no esgoto.</p>
+        <div>
+            <button onclick="resetAndRestart(true)">REINICIAR</button>
+            <button onclick="window.close()">SAIR DO JOGO</button>
+        </div>
+    </div>
+    
+    <div id="victory-screen" class="overlay">
+        <h1>O BALÃO EXPLODIU!</h1>
+        <p>A Criança 67 quebrou o ciclo.</p>
+        <div>
+            <button onclick="resetAndRestart(true)">REINICIAR</button>
+            <button onclick="window.close()">SAIR DO JOGO</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="controls-layer">
+        <div class="control-group">
+            <div id="btn-left" class="control-button">◀</div>
+            <div id="btn-right" class="control-button">▶</div>
+        </div>
+        <div class="control-group">
+            <div id="btn-jump" class="control-button">PULO</div>
+            <div id="btn-attack" class="control-button">ATK</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('start-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const victoryScreen = document.getElementById('victory-screen');
+        const bossHpFillEl = document.getElementById('boss-hp-fill');
+        const playerLifeTextEl = document.getElementById('player-life-text');
+        const orientationWarning = document.getElementById('orientation-warning');
+        const bossHpBar = document.getElementById('boss-hp-bar');
+        const bossName = document.getElementById('boss-name');
+        const controlsLayer = document.getElementById('controls-layer');
+        const pcCommandsEl = document.getElementById('pc-commands');
+
+        // --- Variáveis de Estado ---
+        let animationId;
+        let isGameOver = false;
+        let isGameWon = false;
+        let frame = 0;
+        
+        let playerHP = 4;
+        const maxPlayerHP = 4;
+
+        let bossHP = 400;
+        const maxBossHP = 400;
+        const PENNYWISE_TELEPORT_POINTS = [300, 200, 100, 50];
+
+        const PLAYER_DAMAGE = 5; 
+
+        const groundLevel = 50; 
+        let isInvulnerable = false;
+        let invulnerabilityTimer = 0;
+        let isPaused = true;
+        
+        let teleportWarning = {
+            active: false,
+            timer: 0,
+            targetSide: null 
+        };
+        const TELEPORT_WARNING_DURATION = 120; 
+
+        // --- Constantes do Jogo ---
+        const INVULNERABILITY_DURATION = 120;
+        const ALERT_DURATION = 90; 
+        const PLAYER_SPEED = 3; 
+        const PROJECTILE_SPEED = 10; 
+        const CEILING_DROP_FREQUENCY = 45; 
+        const SPIKE_FREQUENCY = 90; 
+        const HAND_RUSH_SPEED = 10; 
+
+        let ceilingDropTimer = 0;
+        let spikeTimer = 0;
+
+        // --- Controles de Movimento ---
+        const keys = { left: false, right: false, up: false, attack: false };
+        let playerDirection = 1; 
+
+        // --- Player (67) ---
+        const player = {
+            x: 50,
+            y: 0,
+            width: 40,
+            height: 60,
+            color: '#FFD700',
+            dy: 0,
+            jumpPower: -15,
+            gravity: 0.8,
+            grounded: false
+        };
+
+        // --- Inimigo (Pennywise) ---
+        const pennywise = {
+            x: 0,
+            y: 0,
+            width: 60,
+            height: 80, 
+            color: '#ff0000',
+            attackTimer: 0,
+        };
+
+        // --- Projéteis e Ataques ---
+        let projectiles = [];
+        let enemyAttacks = [];
+        let currentAlert = null;
+        
+        const attackEmojis = {
+            // Alterado para refletir a direção
+            'hand_rush_left': '🤛', // Mão esquerda (atacando para a esquerda)
+            'hand_rush_right': '🤜' // Mão direita (atacando para a direita)
+        };
+
+
+        // --- SISTEMA DE ÁUDIO ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let bgMusicNode; 
+
+        function initAudio() { 
+             if (!audioCtx) { audioCtx = new AudioContext(); }
+             if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+        }
+
+        function playSound(frequency, type = 'square', duration = 0.1, gainValue = 0.15) { 
+             if (!audioCtx) return;
+             const osc = audioCtx.createOscillator();
+             const gainNode = audioCtx.createGain();
+             osc.connect(gainNode);
+             gainNode.connect(audioCtx.destination);
+             osc.type = type;
+             gainNode.gain.setValueAtTime(gainValue, audioCtx.currentTime);
+             osc.frequency.setValueAtTime(frequency, audioCtx.currentTime); 
+             gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+             osc.start();
+             osc.stop(audioCtx.currentTime + duration);
+        }
+        function playAlertSound() { playSound(700, 'sine', 0.1, 0.15); }
+        function playHurtSound() { playSound(120, 'sawtooth', 0.3, 0.3); }
+        function playAttackSound() { playSound(800, 'triangle', 0.05, 0.1); }
+        function playJumpSound() { playSound(440, 'square', 0.08, 0.08); }
+
+        function stopBgMusic() {
+            if (bgMusicNode) {
+                try {
+                    bgMusicNode.stop();
+                    bgMusicNode = null;
+                } catch (e) {}
+            }
+        }
+        
+        function startBackgroundMusic() {
+            if (!audioCtx) return;
+            stopBgMusic();
+            
+            const lowFreq = 80;
+            const highFreq = 160;
+            const melody = [lowFreq, lowFreq * 1.5, lowFreq, highFreq]; 
+            let step = 0;
+            const tempo = 0.4; 
+
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime); 
+            oscillator.type = 'sawtooth';
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            function playNextNote() {
+                if (isGameOver || isGameWon || isPaused) {
+                    return; 
+                }
+                
+                const time = audioCtx.currentTime;
+                const freq = melody[step % melody.length];
+                
+                oscillator.frequency.setValueAtTime(freq, time);
+                step++;
+                
+                setTimeout(playNextNote, tempo * 1000); 
+            }
+
+            oscillator.start(0);
+            bgMusicNode = oscillator; 
+            playNextNote();
+        }
+        
+        function playVictoryMusic() {
+            if (!audioCtx) return;
+            stopBgMusic(); 
+            
+            const now = audioCtx.currentTime;
+            
+            const notes = [523.25, 659.25, 783.99, 1046.50]; 
+            const gain = 0.2;
+            
+            notes.forEach((freq, index) => {
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                osc.type = 'triangle'; 
+                osc.frequency.setValueAtTime(freq, now + index * 0.2); 
+                gainNode.gain.setValueAtTime(0, now + index * 0.2);
+                gainNode.gain.linearRampToValueAtTime(gain, now + index * 0.2 + 0.05);
+                gainNode.gain.linearRampToValueAtTime(0.001, now + index * 0.2 + 0.4); 
+                
+                osc.start(now + index * 0.2);
+                osc.stop(now + index * 0.2 + 0.4);
+            });
+            playSound(1046.50, 'sine', 1.0, 0.15); 
+        }
+
+        function playGameOverMusic() {
+            if (!audioCtx) return;
+            stopBgMusic(); 
+            
+            const now = audioCtx.currentTime;
+            
+            const notes = [300, 200, 100]; 
+            const gain = 0.3;
+            
+            notes.forEach((freq, index) => {
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, now + index * 0.4); 
+                gainNode.gain.setValueAtTime(0, now + index * 0.4);
+                gainNode.gain.linearRampToValueAtTime(gain, now + index * 0.4 + 0.05);
+                gainNode.gain.linearRampToValueAtTime(0.001, now + index * 0.4 + 0.6); 
+                
+                osc.start(now + index * 0.4);
+                osc.stop(now + index * 0.4 + 0.6);
+            });
+        }
+
+
+        // --- ORIENTAÇÃO E TELA CHEIA ---
+        
+        function checkOrientation() {
+            const isLandscape = window.innerWidth > window.innerHeight;
+            const uiVisibility = isLandscape && !isGameOver && !isGameWon && !isPaused ? 'block' : 'none';
+            const controlsVisibility = isLandscape && !isGameOver && !isGameWon && !isPaused ? 'flex' : 'none';
+            
+            orientationWarning.style.display = isLandscape ? 'none' : 'flex';
+            
+            const isMobile = window.innerWidth <= 800 || window.innerHeight <= 600;
+
+            controlsLayer.style.display = isLandscape && isMobile ? controlsVisibility : 'none'; 
+            pcCommandsEl.style.display = isLandscape && !isMobile ? uiVisibility : 'none'; 
+
+            canvas.style.display = isLandscape ? 'block' : 'none';
+            
+            const commonUIVisibility = isLandscape && !isGameOver && !isGameWon && !isPaused ? 'block' : 'none';
+            document.getElementById('player-life-text').style.display = commonUIVisibility;
+            bossHpBar.style.display = commonUIVisibility;
+            bossName.style.display = commonUIVisibility;
+        }
+
+        window.addEventListener('resize', () => {
+            resize();
+            checkOrientation();
+        });
+        checkOrientation();
+
+
+        function requestFullScreenAndStart() {
+            initAudio();
+            startBackgroundMusic(); 
+            
+            const root = document.documentElement;
+            if (root.requestFullscreen) { root.requestFullscreen(); } 
+            else if (root.mozRequestFullScreen) { root.mozRequestFullScreen(); } 
+            else if (root.webkitRequestFullscreen) { root.webkitRequestFullscreen(); } 
+            else if (root.msRequestFullscreen) { root.msRequestFullscreen(); }
+
+            resetAndRestart(false);
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            player.y = canvas.height - player.height - groundLevel;
+            
+            // Posição inicial do Pennywise (Direita)
+            pennywise.x = canvas.width - pennywise.width - 40;
+            pennywise.y = canvas.height - groundLevel - pennywise.height;
+        }
+        resize();
+
+        // --- CONTROLES ---
+        function setupControls() {
+            const controls = [
+                { id: 'btn-left', key: 'left' },
+                { id: 'btn-right', key: 'right' },
+            ];
+            controls.forEach(control => {
+                const btn = document.getElementById(control.id);
+                btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[control.key] = true; updateDirection(control.key); });
+                btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[control.key] = false; });
+                btn.addEventListener('mousedown', () => { keys[control.key] = true; updateDirection(control.key); });
+                btn.addEventListener('mouseup', () => { keys[control.key] = false; });
+            });
+            document.getElementById('btn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); jump(); });
+            document.getElementById('btn-attack').addEventListener('touchstart', (e) => { e.preventDefault(); shoot(); });
+        }
+        setupControls();
+        
+        // --- CONTROLES DE TECLADO ---
+        document.addEventListener('keydown', (e) => {
+            if (isGameOver || isPaused || isGameWon) return;
+
+            switch (e.key) {
+                case 'ArrowLeft':
+                case 'a':
+                    keys.left = true;
+                    updateDirection('left');
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                    keys.right = true;
+                    updateDirection('right');
+                    break;
+                case 'ArrowUp':
+                case 'w':
+                    if (!keys.up) { 
+                        jump();
+                        keys.up = true;
+                    }
+                    break;
+                case ' ':
+                    if (!keys.attack) { 
+                        shoot();
+                        keys.attack = true;
+                    }
+                    e.preventDefault(); 
+                    break;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            switch (e.key) {
+                case 'ArrowLeft':
+                case 'a':
+                    keys.left = false;
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                    keys.right = false;
+                    break;
+                case 'ArrowUp':
+                case 'w':
+                    keys.up = false;
+                    break;
+                case ' ':
+                    keys.attack = false;
+                    break;
+            }
+        });
+
+        function updateDirection(key) {
+            if (key === 'right') {
+                playerDirection = 1;
+            } else if (key === 'left') {
+                playerDirection = -1;
+            }
+        }
+
+        function jump() {
+            if (isGameOver || isPaused || isGameWon) return;
+            if (player.grounded) {
+                playJumpSound();
+                player.dy = player.jumpPower;
+                player.grounded = false;
+            }
+        }
+
+        function shoot() {
+            if (isGameOver || isPaused || isGameWon) return;
+            playAttackSound();
+
+            const startX = playerDirection === 1 ? player.x + player.width : player.x;
+            
+            projectiles.push({
+                x: startX,
+                y: player.y + 5, 
+                radius: 8,
+                color: '#FFD700',
+                speed: PROJECTILE_SPEED * playerDirection
+            });
+        }
+        
+        // --- LÓGICA DE JOGO ---
+        
+        function updatePlayer() {
+             if (keys.left) player.x -= PLAYER_SPEED;
+            if (keys.right) player.x += PLAYER_SPEED;
+            player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+            player.dy += player.gravity;
+            player.y += player.dy;
+
+            const finalGroundLevel = canvas.height - groundLevel;
+            
+            if (player.y + player.height > finalGroundLevel) {
+                player.y = finalGroundLevel - player.height;
+                player.dy = 0;
+                player.grounded = true;
+            }
+            
+            if (isInvulnerable) {
+                invulnerabilityTimer--;
+                if (invulnerabilityTimer <= 0) {
+                    isInvulnerable = false;
+                }
+            }
+            
+            // Colisão de contato com Pennywise
+            const playerCollision = (
+                player.x < pennywise.x + pennywise.width &&
+                player.x + player.width > pennywise.x &&
+                player.y < pennywise.y + pennywise.height &&
+                player.y + player.height > pennywise.y
+            );
+
+            // Dano por Contato (só leva se não estiver invulnerável e Pennywise estiver visível)
+            if (playerCollision && !teleportWarning.active) {
+                takeDamage(); 
+            }
+        }
+
+        function takeDamage() {
+            if (isInvulnerable) return;
+
+            playerHP--;
+            playHurtSound();
+            updateHPBar();
+
+            if (playerHP <= 0) {
+                gameOver();
+            } else {
+                isInvulnerable = true;
+                invulnerabilityTimer = INVULNERABILITY_DURATION;
+            }
+        }
+        
+        function updateHPBar() {
+            playerLifeTextEl.textContent = `Vida: ${playerHP}`;
+            bossHpFillEl.style.width = `${(bossHP / maxBossHP) * 100}%`;
+        }
+        
+        function teleportePennywise() {
+            const currentX = pennywise.x + pennywise.width / 2;
+            const center = canvas.width / 2;
+
+            // Determina o lado atual (true se estiver à direita, false se estiver à esquerda)
+            const isCurrentlyRight = currentX > center; 
+            
+            // Define o lado alvo como o OPOSTO do lado atual
+            const targetSide = isCurrentlyRight ? 'left' : 'right';
+
+            teleportWarning.active = true;
+            teleportWarning.timer = TELEPORT_WARNING_DURATION;
+            teleportWarning.targetSide = targetSide; // 'left' ou 'right'
+
+            currentAlert = null;
+        }
+
+        function executeTeleport(side) {
+            if (side === 'left') {
+                 pennywise.x = 40; 
+            } else {
+                 pennywise.x = canvas.width - pennywise.width - 40; 
+            }
+            enemyAttacks = enemyAttacks.filter(a => a.type !== 'hand_rush'); 
+            
+            pennywise.attackTimer = 60; 
+        }
+
+        function takeBossDamage() {
+            // Pennywise invulnerável durante o aviso de teletransporte
+            if (bossHP <= 0 || teleportWarning.active) return;
+            
+            bossHP -= PLAYER_DAMAGE; 
+            updateHPBar();
+            
+            if (PENNYWISE_TELEPORT_POINTS.includes(bossHP)) {
+                teleportePennywise();
+            }
+
+            if (bossHP <= 0) {
+                gameWon();
+            }
+        }
+        
+        function spawnBossAttack() {
+            const attackType = ['ground_spike', 'hand_rush'][Math.floor(Math.random() * 2)];
+            
+            currentAlert = { 
+                type: attackType, 
+                timer: ALERT_DURATION,
+                x: attackType === 'ground_spike' ? Math.random() * (canvas.width - 100) + 50 : undefined
+            };
+            
+            pennywise.attackTimer = 180 + Math.floor(Math.random() * 60);
+        }
+
+        function spawnBackgroundAttacks() {
+            ceilingDropTimer++;
+            if (ceilingDropTimer > CEILING_DROP_FREQUENCY) {
+                 enemyAttacks.push({
+                    x: Math.random() * canvas.width,
+                    y: 0,
+                    width: 40,
+                    height: 40,
+                    color: '#6e4f3c',
+                    vx: 0,
+                    vy: 3,
+                    type: 'ceiling',
+                    duration: ALERT_DURATION + 10 
+                });
+                ceilingDropTimer = 0;
+            }
+
+            spikeTimer++;
+             if (spikeTimer > SPIKE_FREQUENCY) {
+                 enemyAttacks.push({
+                    x: Math.random() * (canvas.width - 60) + 30,
+                    y: canvas.height - groundLevel,
+                    width: 30,
+                    height: 5,
+                    color: '#4a4a4a',
+                    type: 'spike',
+                    duration: ALERT_DURATION + 10 
+                });
+                spikeTimer = 0;
+            }
+        }
+
+        function drawBackgroundAlerts() {
+            ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
+            ctx.font = 'bold 24px Courier New';
+            ctx.textAlign = 'center';
+
+            enemyAttacks.filter(a => a.type === 'spike' && a.duration > 10).forEach(attack => {
+                if (attack.duration > ALERT_DURATION - 5) { 
+                    ctx.fillText('🚨', attack.x + attack.width / 2, attack.y - 10);
+                }
+            });
+
+             enemyAttacks.filter(a => a.type === 'ceiling' && a.y < 50).forEach(attack => {
+                if (attack.duration > ALERT_DURATION - 5) { 
+                    ctx.fillText('🚨', attack.x + attack.width / 2, 20);
+                }
+            });
+        }
+        
+        function handleAlert() {
+            if (!currentAlert) return;
+
+            currentAlert.timer--;
+            
+            ctx.font = 'bold 24px Courier New';
+            ctx.textAlign = 'center';
+
+            let alertX = canvas.width / 2;
+            let alertY = canvas.height / 2;
+            let alertText = '';
+            let alertColor = 'yellow';
+
+            if (currentAlert.timer > 0) {
+                if (currentAlert.type === 'ground_spike') {
+                    alertX = currentAlert.x; 
+                    alertY = canvas.height - groundLevel - 25;
+                    alertText = `🚨`;
+                    alertColor = '#ff3333';
+                } else if (currentAlert.type === 'hand_rush') {
+                    const isPennywiseRight = pennywise.x > canvas.width / 2;
+                    
+                    alertX = isPennywiseRight ? pennywise.x - 60 : pennywise.x + pennywise.width + 60;
+                    alertY = pennywise.y + pennywise.height / 2;
+                    
+                    // CORREÇÃO: Usa o emoji da mão na direção correta
+                    const handEmoji = isPennywiseRight ? attackEmojis.hand_rush_left : attackEmojis.hand_rush_right; 
+                    
+                    alertText = `MÃO! ${handEmoji}`;
+                    alertColor = '#FFD700';
+                    
+                    // CORREÇÃO: Removemos a seta extra, pois o emoji já indica a direção
+                    // ctx.fillText(isPennywiseRight ? '<<' : '>>', isPennywiseRight ? alertX + 40 : alertX - 40, alertY + 5); 
+                }
+                
+                ctx.fillStyle = alertColor;
+                ctx.fillText(alertText, alertX, alertY);
+            }
+
+
+            if (currentAlert.timer <= 0) {
+                if (currentAlert.type === 'ground_spike') {
+                    enemyAttacks.push({
+                        x: currentAlert.x - 15,
+                        y: canvas.height - groundLevel,
+                        width: 30,
+                        height: 5,
+                        color: '#4a4a4a', 
+                        type: 'spike',
+                        duration: 60 
+                    });
+                } else if (currentAlert.type === 'hand_rush') {
+                    const isPennywiseRight = pennywise.x > canvas.width / 2;
+                    const vx = isPennywiseRight ? -HAND_RUSH_SPEED : HAND_RUSH_SPEED;
+                    const startX = isPennywiseRight ? pennywise.x : pennywise.x + pennywise.width;
+
+                    enemyAttacks.push({
+                        x: startX,
+                        y: canvas.height - groundLevel - 25, 
+                        width: 25, 
+                        height: 20, 
+                        color: 'red',
+                        vx: vx, 
+                        vy: 0,
+                        type: 'hand_rush'
+                    });
+                }
+                currentAlert = null;
+            }
+        }
+
+        // Desenha o aviso de teletransporte acima da cabeça
+        function drawTeleportWarning() {
+            if (!teleportWarning.active || frame % 10 < 5) return; 
+
+            const text = teleportWarning.targetSide === 'left' ? '⬅️' : '➡️';
+            const x = pennywise.x + pennywise.width / 2; // Centro da cabeça
+            const y = pennywise.y - 30; // 30 pixels acima da cabeça
+
+            ctx.font = 'bold 50px Arial';
+            ctx.textAlign = 'center';
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.fillRect(x - 30, y - 40, 60, 50);
+
+            ctx.fillText(text, x, y);
+        }
+        
+        function drawEnemyAttacks() {
+            enemyAttacks.forEach((attack, index) => {
+                
+                if (attack.type === 'ceiling') {
+                    attack.duration--;
+                    
+                    if (attack.duration <= ALERT_DURATION - 5) {
+                         attack.x += attack.vx;
+                         attack.y += attack.vy;
+                    }
+
+                    ctx.fillStyle = attack.color;
+                    ctx.fillRect(attack.x, attack.y, attack.width, attack.height);
+                    ctx.fillStyle = '#4c3325';
+                    ctx.fillRect(attack.x + attack.width / 4, attack.y, 5, attack.height);
+                    ctx.fillRect(attack.x + attack.width / 2, attack.y, 5, attack.height);
+                    
+                    const hit = player.x < attack.x + attack.width && player.x + player.width > attack.x && player.y < attack.y + attack.height && player.y + player.height > attack.y;
+                    if (hit) { takeDamage(); enemyAttacks.splice(index, 1); }
+                    if (attack.y > canvas.height + 100 || attack.duration <= 0) { enemyAttacks.splice(index, 1); }
+
+                } else if (attack.type === 'hand_rush') {
+                    attack.x += attack.vx;
+                    
+                    const handW = attack.width;
+                    const handH = attack.height;
+                    
+                    ctx.fillStyle = 'red';
+                    const drawX = attack.vx > 0 ? attack.x - handW : attack.x;
+
+                    ctx.fillRect(drawX, attack.y - handH / 2, handW, handH); 
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(drawX + handW, attack.y - handH / 2, 5, handH); 
+                    ctx.fillStyle = 'red';
+                    ctx.fillRect(drawX + handW - 10, attack.y - handH / 2 - 5, 15, 5);
+                    
+                    const hit = player.x < attack.x + handW && player.x + player.width > attack.x && player.y + player.height > attack.y - handH / 2;
+
+                    if (hit) { takeDamage(); enemyAttacks.splice(index, 1); }
+                    if (attack.x < -100 || attack.x > canvas.width + 100) { enemyAttacks.splice(index, 1); }
+
+                } else if (attack.type === 'spike') {
+                    attack.duration--;
+                    
+                    let spikeHeight = 0;
+                    if (attack.duration <= ALERT_DURATION - 5) {
+                         spikeHeight = Math.min(attack.height + (ALERT_DURATION - attack.duration) * 5, 50); 
+                    }
+                    
+                    const spikeWidth = attack.width;
+
+                    ctx.fillStyle = attack.color; 
+                    ctx.beginPath();
+                    ctx.moveTo(attack.x, attack.y);
+                    ctx.lineTo(attack.x + spikeWidth, attack.y);
+                    ctx.lineTo(attack.x + spikeWidth / 2, attack.y - spikeHeight);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    const playerCenterX = player.x + player.width / 2;
+                    const isOverSpike = playerCenterX > attack.x && playerCenterX < attack.x + spikeWidth;
+                    
+                    const isHittingSpike = isOverSpike && player.y + player.height > attack.y - spikeHeight && spikeHeight > 0;
+                    
+                    if (isHittingSpike) { takeDamage(); attack.duration = 0; }
+                    if (attack.duration <= 0) { enemyAttacks.splice(index, 1); }
+                }
+            });
+        }
+        
+        // --- DESENHOS ---
+
+        function drawBackground() {
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#2a2a2a';
+            ctx.fillRect(0, 20, canvas.width, canvas.height - groundLevel - 20);
+        }
+
+        function drawPlayer() {
+            if (isInvulnerable && frame % 10 < 5) { return; }
+            
+            const pX = player.x;
+            const pY = player.y;
+            const pW = player.width;
+            const pH = player.height;
+            
+            ctx.fillStyle = '#6e4f3c'; 
+            ctx.fillRect(pX + pW/4, pY + pH/3, pW/2, pH * 2/3); 
+            
+            ctx.fillStyle = player.color; 
+            ctx.beginPath();
+            ctx.moveTo(pX, pY + pH/2);
+            ctx.lineTo(pX + pW, pY + pH/2);
+            ctx.lineTo(pX + pW/2, pY);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawPennywise() {
+            if (teleportWarning.active) {
+                ctx.globalAlpha = 0.3; 
+            }
+            
+            const pX = pennywise.x;
+            const pY = pennywise.y;
+            const pW = pennywise.width;
+            const pH = pennywise.height;
+
+            ctx.fillStyle = 'white';
+            ctx.fillRect(pX, pY + pH/2, pW, pH/2);
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.moveTo(pX, pY + pH/2);
+            ctx.lineTo(pX + pW, pY + pH/2);
+            ctx.lineTo(pX + pW/2, pY + pH/3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'red';
+            ctx.beginPath();
+            ctx.arc(pX + pW/4, pY + 3 * pH/4, 5, 0, Math.PI * 2);
+            ctx.arc(pX + 3 * pW/4, pY + 3 * pH/4, 5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#ffa500'; 
+            ctx.beginPath();
+            ctx.arc(pX + pW/2, pY + 10, pW * 0.8, 0, Math.PI, true);
+            ctx.fill();
+
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(pX + pW/2, pY + pW/3, pW/3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'yellow';
+            ctx.fillRect(pX + pW/2 - 15, pY + pW/3 - 5, 5, 5); 
+            ctx.fillRect(pX + pW/2 + 10, pY + pW/3 - 5, 5, 5); 
+
+            ctx.strokeStyle = 'red';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(pX + pW/2 - 20, pY + pW/3 + 5);
+            ctx.bezierCurveTo(
+                pX + pW/2 - 10, pY + pW/3 + 15,
+                pX + pW/2 + 10, pY + pW/3 + 15,
+                pX + pW/2 + 20, pY + pW/3 + 5
+            );
+            ctx.stroke();
+            ctx.lineWidth = 1; 
+            
+            ctx.globalAlpha = 1.0; 
+        }
+
+        function drawProjectiles() {
+            projectiles.forEach((p, index) => {
+                p.x += p.speed;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Colisão de projéteis com Pennywise
+                const dist = Math.sqrt(
+                    (p.x - (pennywise.x + pennywise.width / 2)) ** 2 + 
+                    (p.y - (pennywise.y + pennywise.height / 2)) ** 2
+                );
+
+                if (dist < p.radius + pennywise.width / 2) {
+                    takeBossDamage();
+                    projectiles.splice(index, 1);
+                }
+
+                if (p.x > canvas.width || p.x < 0) { 
+                    projectiles.splice(index, 1);
+                }
+            });
+        }
+        
+        function drawGround() {
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, canvas.height - groundLevel, canvas.width, groundLevel);
+        }
+
+        // --- Loop Principal ---
+        function animate() {
+            if (isGameOver || isPaused || isGameWon) {
+                stopBgMusic();
+                return;
+            }
+            
+            drawBackground();
+            frame++;
+
+            // LÓGICA DO AVISO DE TELETRANSPORTE
+            if (teleportWarning.active) {
+                teleportWarning.timer--;
+                if (teleportWarning.timer <= 0) {
+                     // Executa o teletransporte e desativa o aviso
+                    executeTeleport(teleportWarning.targetSide);
+                    teleportWarning.active = false;
+                    teleportWarning.targetSide = null;
+                }
+            } else {
+                // Ataques cronometrados do boss (só ocorrem se não estiver teletransportando)
+                pennywise.attackTimer--;
+                if (pennywise.attackTimer <= 0 && currentAlert === null) {
+                    spawnBossAttack();
+                }
+            }
+
+
+            spawnBackgroundAttacks();
+
+            handleAlert(); 
+            drawBackgroundAlerts(); 
+            updatePlayer();
+            
+            drawGround();
+            drawPennywise();
+            drawEnemyAttacks();
+            drawProjectiles();
+            drawPlayer();
+            
+            drawTeleportWarning(); // Aviso na cabeça do Pennywise
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            isPaused = true;
+            stopBgMusic();
+            playGameOverMusic(); 
+            checkOrientation();
+            gameoverScreen.style.display = 'flex';
+        }
+        
+        function gameWon() {
+            isGameWon = true;
+            isPaused = true;
+            stopBgMusic();
+            playVictoryMusic(); 
+            checkOrientation();
+            victoryScreen.style.display = 'flex';
+        }
+
+        function resetAndRestart(fullscreenRequired) {
+            startScreen.style.display = 'none';
+            gameoverScreen.style.display = 'none';
+            victoryScreen.style.display = 'none';
+            
+            isGameOver = false;
+            isGameWon = false;
+            isPaused = false;
+            
+            playerHP = maxPlayerHP;
+            bossHP = maxBossHP;
+            
+            pennywise.attackTimer = 10;
+            ceilingDropTimer = 0;
+            spikeTimer = 0;
+            teleportWarning.active = false; 
+
+            projectiles = [];
+            enemyAttacks = [];
+            currentAlert = null;
+            keys.left = keys.right = keys.up = keys.attack = false; 
+
+            resize();
+            // Garante que Pennywise comece em um lado definido após o reset
+            pennywise.x = canvas.width - pennywise.width - 40; 
+            updateHPBar();
+            
+            checkOrientation();
+            
+            if (fullscreenRequired) requestFullScreenAndStart();
+            else {
+                startBackgroundMusic(); 
+                animate();
+            }
+        }
+
+    </script>
+</body>
+</html>
